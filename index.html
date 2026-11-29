@@ -81,21 +81,20 @@ new THREE.TextureLoader().load(cityPanorama, texture => {
     new THREE.SphereGeometry(100, 64, 40),
     new THREE.MeshBasicMaterial({ map: texture, side: THREE.BackSide })
   );
-  enablePhotoMotion(sphere.material);
   scene.add(sphere);
   loading.classList.add('hide');
   status.textContent = '城市道路全景已加载';
   document.querySelector('#ride').disabled = false;
 }, undefined, () => {
   loading.classList.add('hide');
-  fatal.classList.remove('hide');
+  if (!simActive) fatal.classList.remove('hide');
 });
 
 let selectedPresentation="icon-only";
 document.querySelectorAll(".style-picker button").forEach(b=>b.addEventListener("click",()=>{selectedPresentation=b.dataset.presentation;document.querySelectorAll(".style-picker button").forEach(x=>x.classList.toggle("active",x===b));for(const [type,obj] of placed){const source=document.querySelector(`.card[data-type="${type}"]`);if(!source)continue;const d=dataOf(source);obj.element.className=`placed ${selectedPresentation}`;obj.element.innerHTML=markup(d);obj.element.style.setProperty("--c",d.color)}const changed=new Set();for(let i=records.length-1;i>=0;i--){const type=records[i].info_type;if(!changed.has(type)){records[i].presentation_style=selectedPresentation;changed.add(type)}}status.textContent=`已放置的信息已切换为${b.textContent.trim()}`}));
 const dataOf=e=>({type:e.dataset.type,name:e.dataset.name,icon:e.dataset.icon,value:e.dataset.value,color:e.dataset.color,presentation:selectedPresentation});
 const markup=d=>`<span class="icon">${d.icon}</span><span><div class="name">${d.name}</div><div class="value">${d.value}</div></span>`;
-function begin(ev,d,obj=null){if(!sphere)return;ev.preventDefault();ev.stopPropagation();drag={d,obj};controls.enabled=false;if(obj)obj.element.style.opacity=.25;ghost.innerHTML=markup(d);ghost.style.setProperty('--c',d.color);ghost.className=`ghost on ${d.presentation}`;moveGhost(ev)}
+function begin(ev,d,obj=null){if(!sphere&&!simActive)return;ev.preventDefault();ev.stopPropagation();drag={d,obj};controls.enabled=false;if(obj)obj.element.style.opacity=.25;ghost.innerHTML=markup(d);ghost.style.setProperty('--c',d.color);ghost.className=`ghost on ${d.presentation}`;moveGhost(ev)}
 function moveGhost(ev){ghost.style.left=ev.clientX+'px';ghost.style.top=ev.clientY+'px'}
 function hit(x,y){const r=renderer.domElement.getBoundingClientRect();if(x<r.left||x>r.right||y<r.top||y>r.bottom)return null;ndc.set((x-r.left)/r.width*2-1,-(y-r.top)/r.height*2+1);raycaster.setFromCamera(ndc,camera);return {point:raycaster.ray.direction.clone().multiplyScalar(100)}}
 function end(ev){if(!drag)return;const h=hit(ev.clientX,ev.clientY);if(h)place(drag.d,h.point,drag.obj);else if(drag.obj)drag.obj.element.style.opacity=1;ghost.classList.remove('on');controls.enabled=true;drag=null}
@@ -110,29 +109,135 @@ addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updat
 
 const ride = document.querySelector('#ride');
 const still = document.querySelector('#still');
-// Reproject the photographed road onto an approximate ground plane.
-const photoTravel = { value: 0 };
-function enablePhotoMotion(material) {
-  material.onBeforeCompile = shader => {
-    shader.uniforms.photoTravel = photoTravel;
-    shader.vertexShader = 'varying vec3 photoDirection;\n' + shader.vertexShader
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nphotoDirection = position;');
-    shader.fragmentShader = 'varying vec3 photoDirection; uniform float photoTravel;\n' + shader.fragmentShader
-      .replace('#include <map_fragment>', `
-        vec3 direction = normalize(photoDirection);
-        float groundWeight = smoothstep(0.035, 0.24, -direction.y);
-        float groundDistance = 1.6 / max(0.035, -direction.y);
-        vec3 shifted = normalize(direction * groundDistance - vec3(0.0, 0.0, photoTravel * groundWeight));
-        float turn = atan(direction.x * shifted.z - direction.z * shifted.x,
-                          dot(direction.xz, shifted.xz));
-        float tilt = asin(clamp(shifted.y, -1.0, 1.0)) - asin(clamp(direction.y, -1.0, 1.0));
-        vec2 photoUv = vMapUv + vec2(turn / 6.2831853, tilt / 3.1415927);
-        diffuseColor *= texture2D(map, photoUv);
-      `);
-  };
+ride.disabled = false;
+const street = new THREE.Scene();
+street.background = new THREE.Color(0xb8c6cc);
+street.fog = new THREE.FogExp2(0xb8c6cc, .009);
+street.add(new THREE.HemisphereLight(0xe2ecff, 0x797063, 2.1));
+const sun = new THREE.DirectionalLight(0xffe6bd, 2.3);
+sun.position.set(-30, 50, 20);
+street.add(sun);
+const rideCamera = camera.clone();
+const heading = new THREE.Quaternion();
+const up = new THREE.Vector3(0, 1, 0);
+let seed = 24817;
+function random() {
+  seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+  return seed / 4294967296;
+}
+function pavement(base, grain) {
+  const tile = document.createElement('canvas');
+  tile.width = tile.height = 128;
+  const context = tile.getContext('2d');
+  const pixels = context.createImageData(128, 128);
+  for (let i = 0; i < pixels.data.length; i += 4) {
+    const shade = base + (random() - .5) * grain;
+    pixels.data.set([shade, shade + 1, shade + 2, 255], i);
+  }
+  context.putImageData(pixels, 0, 0);
+  const map = new THREE.CanvasTexture(tile);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(1, 1);
+  map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return map;
+}
+const asphalt = pavement(74, 30);
+const concrete = pavement(135, 18);
+const materials = new Map();
+const cube = new THREE.BoxGeometry();
+function box(parent, x, y, z, width, height, depth, color, map = null) {
+  const key = color + ':' + (map?.uuid || '');
+  if (!materials.has(key)) materials.set(key, new THREE.MeshStandardMaterial({color, map}));
+  const mesh = new THREE.Mesh(cube, materials.get(key));
+  mesh.scale.set(width, height, depth);
+  mesh.position.set(x, y, z);
+  parent.add(mesh);
+  return mesh;
+}
+box(street, 15, -.31, -35, 325, .2, 330, 0x65705c);
+for (let z = 36; z >= -126; z -= 6) {
+  box(street, 0, -.08, z, 12, .16, 6, 0xffffff, asphalt);
+  if (Math.abs(z + 54) <= 6) continue;
+  box(street, 0, .006, z, .11, .01, 2.5, 0xdfdcd1);
+  for (const side of [-1, 1]) {
+    box(street, side * 5.25, .007, z, .1, .01, 6, 0xd5d1c3);
+    box(street, side * 7.25, .045, z, 2.5, .23, 6, 0xffffff, concrete);
+  }
+}
+for (let x = -81; x <= 123; x += 6) {
+  box(street, x, -.09, -54, 6, .18, 12, 0xefefef, asphalt);
+  if (Math.abs(x) <= 6) continue;
+  box(street, x, .007, -54, 2.5, .01, .11, 0xe4dfce);
+  for (const side of [-1, 1]) {
+    box(street, x, .045, -54 + side * 7.25, 6, .23, 2.5, 0xffffff, concrete);
+    box(street, x, .007, -54 + side * 5.25, 6, .01, .1, 0xd5d1c3);
+  }
+}
+for (let x = -4.8; x < 5; x += .75) {
+  box(street, x, .008, -45.5, .43, .012, 2.3, 0xe3ded0);
+}
+function building(x, z, width, depth, facing) {
+  const floors = 2 + Math.floor(random() * 3);
+  const height = floors * 2.65;
+  const facade = [0xa39b8e, 0x8d989c, 0xa49387, 0xa6a6a0][Math.floor(random() * 4)];
+  box(street, x, height / 2, z, width, height, depth, facade);
+  box(street, x, height, z, width + .25, .24, depth + .25, 0x646464);
+  const faceZ = z + facing * (depth / 2 + .03);
+  for (let level = 0; level < floors; level++) {
+    for (let dx = -width / 2 + 1.3; dx < width / 2 - .6; dx += 2.2) {
+      const y = level * 2.65 + 1.47;
+      box(street, x + dx, y, faceZ, 1.24, 1.42, .08, 0x494a48);
+      box(street, x + dx, y, faceZ + facing * .055, 1.06, 1.23, .035, 0x4e6570);
+      box(street, x + dx, y - .73, faceZ + facing * .07, 1.35, .11, .19, 0xb8b0a1);
+    }
+  }
+}
+const leafMesh = new THREE.IcosahedronGeometry(1, 2);
+const canopy = new THREE.InstancedMesh(leafMesh, new THREE.MeshStandardMaterial({roughness: .94}), 72);
+const foliage = new THREE.Object3D();
+let leafIndex = 0;
+function tree(x, z) {
+  box(street, x, 1.35, z, .23, 2.7, .23, 0x514537);
+  for (let l = 0; l < 6; l++) {
+    const angle = l * 2.4;
+    foliage.position.set(x + Math.cos(angle) * .8, 3 + random() * 1.6, z + Math.sin(angle) * .8);
+    foliage.scale.set(1.05 + random() * .55, .9 + random() * .6, 1.05);
+    foliage.rotation.y = angle;
+    foliage.updateMatrix();
+    canopy.setMatrixAt(leafIndex, foliage.matrix);
+    canopy.setColorAt(leafIndex++, new THREE.Color().setHSL(.21 + random() * .055, .24 + random() * .20, .22 + random() * .14));
+  }
+}
+for (const z of [5, -11, -27, -39, -72, -87]) {
+  building(-16, z, 12, 11, 1);
+  building(17, z, 13, 10, 1);
+}
+for (const x of [14, 29, 44, 59, 74, 89]) {
+  building(x, -68, 12, 10, 1);
+  if (x > 20) building(x, -40, 12, 10, -1);
+}
+for (const z of [-5, -18, -32, -41, -69, -81]) tree(8, z);
+for (const x of [12, 24, 35, 47, 60, 77]) tree(x, -46);
+street.add(canopy);
+
+const passingCar = new THREE.Group();
+street.add(passingCar);
+box(passingCar, 0, .57, 0, 3.98, .54, 1.66, 0x687981);
+box(passingCar, -.19, .96, 0, 1.94, .43, 1.44, 0x384851);
+box(passingCar, -.2, 1.19, 0, 1.64, .07, 1.37, 0x687981);
+for (const side of [-1, 1]) {
+  box(passingCar, -2, .64, side * .61, .04, .16, .29, 0xa42b27);
+  box(passingCar, 2, .64, side * .61, .04, .16, .29, 0xe8e3cf);
+  for (const x of [-1.21, 1.17]) {
+    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(.32, .32, .22, 24), new THREE.MeshStandardMaterial({color: 0x202124}));
+    wheel.rotation.x = Math.PI / 2;
+    wheel.position.set(x, .32, side * .8);
+    passingCar.add(wheel);
+  }
 }
 
-const duration = 26;
+const duration = 30;
 let simActive = false;
 let playing = false;
 let elapsed = 0;
@@ -147,11 +252,21 @@ function updateRide(now) {
     elapsed = Math.min(duration, elapsed + Math.min((now - previousFrame) / 1000, .08));
   }
   previousFrame = now;
-  photoTravel.value = 4.5 * (elapsed / duration);
-  const stage = elapsed < 9 ? '直行巡航' : elapsed < 18 ? '导航提示测试' : '后方来车提示测试';
-  const description = '实景照片模拟 · ' + Math.floor(elapsed) + ' / 26 秒 · ' + stage + (elapsed === duration ? ' · 已结束' : '');
+  const t = elapsed;
+  const turnStart = 13;
+  const turnEnd = 16.5;
+  const radius = 5.6;
+  const angle = THREE.MathUtils.clamp((t - turnStart) / (turnEnd - turnStart), 0, 1) * Math.PI / 2;
+  const x = 4.2 + radius * (1 - Math.cos(angle)) + Math.max(0, t - turnEnd) * 4.6;
+  const z = 12 - Math.min(t, turnStart) * 4.5 - radius * Math.sin(angle);
+  rideCamera.position.set(x, 1.64 + Math.sin(t * 8) * .015, z);
+  heading.setFromAxisAngle(up, -angle);
+  passingCar.position.set(x + (t - 23) * 5, 0, -53.9);
+  passingCar.visible = t >= turnEnd;
+  const stage = t < 8 ? '沿自行车道巡航' : t < turnStart ? '接近路口' : t < turnEnd ? '向右转弯' : t < 23 ? '左后方车辆接近' : t < 25 ? '车辆从左侧经过' : '继续直行';
+  const description = '城市骑行模拟 · ' + Math.floor(t) + ' / 30 秒 · ' + stage + (t === duration ? ' · 已结束' : '');
   if (simNote.textContent !== description) simNote.textContent = description;
-  if (elapsed === duration && playing) {
+  if (t === duration && playing) {
     playing = false;
     ride.textContent = '重播模拟';
   }
@@ -163,6 +278,8 @@ ride.onclick = () => {
     proxy.position.set(0, 0, 1);
   }
   simActive = true;
+  loading.classList.add('hide');
+  fatal.classList.add('hide');
   playing = !playing;
   previousFrame = 0;
   simNote.style.display = 'block';
@@ -172,15 +289,29 @@ ride.onclick = () => {
 };
 still.onclick = () => {
   simActive = playing = false;
+  if (!sphere) fatal.classList.remove('hide');
   previousFrame = 0;
-  photoTravel.value = 0;
   simNote.style.display = 'none';
   still.hidden = true;
   ride.textContent = '开始模拟骑行';
 };
 
-function animate(now=0){requestAnimationFrame(animate);updateRide(now);controls.update();camera.lookAt(controls.target.clone().sub(proxy.position).normalize());renderer.render(scene,camera);labels.render(scene,camera)}animate();
+function animate(now = 0) {
+  requestAnimationFrame(animate);
+  updateRide(now);
+  controls.update();
+  camera.lookAt(controls.target.clone().sub(proxy.position).normalize());
+  if (simActive) {
+    rideCamera.projectionMatrix.copy(camera.projectionMatrix);
+    rideCamera.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
+    rideCamera.quaternion.copy(heading).multiply(camera.quaternion);
+    renderer.render(street, rideCamera);
+  } else {
+    renderer.render(scene, camera);
+  }
+  labels.render(scene, camera);
+}
+animate();
 </script>
 </body>
 </html>
-
