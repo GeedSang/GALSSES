@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>骑行智能眼镜信息呈现实验</title>
+  <title>城市探索 · 骑行视野实验</title>
   <style>
     *{box-sizing:border-box}html,body,#app,#viewer{width:100%;height:100%;margin:0;overflow:hidden}
     body{font-family:Inter,"Microsoft YaHei",sans-serif;background:#071015;color:#fff}
@@ -31,11 +31,11 @@
 <main id="app">
   <div id="viewer"></div>
   <header class="bar">
-    <div class="title">骑行智能眼镜 · 信息呈现位置实验</div>
+    <div class="title">城市探索 · 骑行视野实验</div>
     <label>被试编号 <input id="subject" placeholder="例如 P001" maxlength="40"></label>
     <button id="export" class="primary">导出 CSV</button><button id="reset">重置</button>
   </header>
-  <aside class="help"><b>操作：</b>从底部拖动信息卡到你希望它出现的位置。拖动画面空白处可环顾，滚轮缩放；已放置卡片可再次拖动。</aside>
+  <aside class="help"><b>任务：骑进陌生街区</b><br>想象你第一次骑车去附近的咖啡店，前方路口需要转弯，也可能有车从后方接近。把下方卡片拖到你希望骑行眼镜显示它的位置。拖动空白画面环顾，滚轮缩放，卡片可以重新拖动。<br><a style="color:#aeeed9" href="https://polyhaven.com/a/german_town_street" target="_blank" rel="noopener">实景全景：Alexander Scholten / Poly Haven（CC0）</a></aside>
   <div id="status" class="status">正在加载全景图…</div>
   <section class="panel">
     <div class="panel-intro">拖入场景，选择你希望看到的位置</div>
@@ -45,8 +45,8 @@
     <div class="card" data-type="rear_vehicle_warning" data-name="后方来车预警" data-icon="!" data-value="左后方来车" data-color="#b896ff" style="--c:#b896ff"><span class="icon">!</span><span><div class="name">后方来车预警</div><div class="value">左后方来车</div></span></div>
   </section>
   <div id="ghost" class="ghost"></div>
-  <div id="loading" class="overlay"><div class="box">正在加载 <b>panorama.jpg</b>…</div></div>
-  <div id="fatal" class="overlay hide"><div class="box"><h2 class="error">全景图加载失败</h2><p>本地图片和在线示例图均无法读取。请检查网络，或把 <b>panorama.jpg</b> 上传到本页面同一目录。</p></div></div>
+  <div id="loading" class="overlay"><div class="box">正在加载城市道路全景…</div></div>
+  <div id="fatal" class="overlay hide"><div class="box"><h2 class="error">城市道路全景加载失败</h2><p>请检查网络连接后刷新重试。</p></div></div>
 </main>
 <script type="module">
 import * as THREE from 'three';
@@ -60,10 +60,24 @@ const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(
 const labels=new CSS2DRenderer();labels.setSize(innerWidth,innerHeight);labels.domElement.className='labels';viewer.append(labels.domElement);
 const controls=new OrbitControls(proxy,renderer.domElement);controls.target.set(0,0,0);controls.enablePan=false;controls.enableZoom=false;controls.enableDamping=true;controls.dampingFactor=.08;controls.rotateSpeed=-.3;
 const raycaster=new THREE.Raycaster(),ndc=new THREE.Vector2(),records=[],placed=new Map();let sphere=null,drag=null;
-const fallback='https://threejs.org/examples/textures/2294472375_24a3b8ef46_o.jpg';
-
-function loadPanorama(url,isFallback=false){new THREE.TextureLoader().load(url,tex=>{tex.colorSpace=THREE.SRGBColorSpace;sphere=new THREE.Mesh(new THREE.SphereGeometry(100,64,40),new THREE.MeshBasicMaterial({map:tex,side:THREE.BackSide}));scene.add(sphere);loading.classList.add('hide');status.textContent=isFallback?'未找到 panorama.jpg，当前使用在线示例全景图。':'全景已加载，请开始放置卡片。';},undefined,()=>{if(!isFallback){status.textContent='未找到 panorama.jpg，正在加载在线示例图…';loadPanorama(fallback,true)}else{loading.classList.add('hide');fatal.classList.remove('hide')}})}
-loadPanorama('./panorama.jpg');
+const cityPanorama = 'https://cdn.polyhaven.com/asset_img/primary/german_town_street.png?width=2048&height=1024';
+new THREE.TextureLoader().load(cityPanorama, texture => {
+  texture.colorSpace = THREE.SRGBColorSpace;
+  // Align zero longitude and the initial view with the road ahead.
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.repeat.x = -1;
+  texture.offset.x = 1240 / 1920 + 0.75;
+  sphere = new THREE.Mesh(
+    new THREE.SphereGeometry(100, 64, 40),
+    new THREE.MeshBasicMaterial({ map: texture, side: THREE.BackSide })
+  );
+  scene.add(sphere);
+  loading.classList.add('hide');
+  status.textContent = '城市道路全景已加载';
+}, undefined, () => {
+  loading.classList.add('hide');
+  fatal.classList.remove('hide');
+});
 
 const dataOf=e=>({type:e.dataset.type,name:e.dataset.name,icon:e.dataset.icon,value:e.dataset.value,color:e.dataset.color});
 const markup=d=>`<span class="icon">${d.icon}</span><span><div class="name">${d.name}</div><div class="value">${d.value}</div></span>`;
@@ -83,3 +97,4 @@ function animate(){requestAnimationFrame(animate);controls.update();camera.lookA
 </script>
 </body>
 </html>
+
