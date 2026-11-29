@@ -113,8 +113,8 @@ ride.disabled = false;
 const street = new THREE.Scene();
 street.background = new THREE.Color(0xb8c6cc);
 street.fog = new THREE.FogExp2(0xb8c6cc, .009);
-street.add(new THREE.HemisphereLight(0xe2ecff, 0x797063, 2.1));
-const sun = new THREE.DirectionalLight(0xffe6bd, 2.3);
+street.add(new THREE.HemisphereLight(0xdceaff, 0x9a8874, 1.4));
+const sun = new THREE.DirectionalLight(0xffead3, 2.15);
 sun.position.set(-30, 50, 20);
 street.add(sun);
 const rideCamera = camera.clone();
@@ -143,7 +143,39 @@ function pavement(base, grain) {
   return map;
 }
 const asphalt = pavement(74, 30);
-const concrete = pavement(135, 18);
+const concrete = pavement(145, 15);
+const plaster = pavement(218, 19);
+const foliageTexture = pavement(186, 96);
+
+function skyBackdrop() {
+  const material = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    vertexShader: `
+      varying vec3 direction;
+      void main() {
+        direction = position;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      varying vec3 direction;
+      void main() {
+        vec3 ray = normalize(direction);
+        float height = max(0.0, ray.y);
+        vec3 sky = mix(vec3(.65,.73,.76), vec3(.22,.42,.65), smoothstep(0.0,.75,height));
+        float glow = pow(max(0.0,dot(ray,normalize(vec3(-.48,.74,.38)))),10.0);
+        gl_FragColor = vec4(sky + vec3(.26,.21,.14)*glow, 1.0);
+        #include <colorspace_fragment>
+      }
+    `
+  });
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(198, 24, 16), material);
+  dome.renderOrder = -10;
+  return dome;
+}
+const sky = skyBackdrop();
+street.add(sky);
 const materials = new Map();
 const cube = new THREE.BoxGeometry();
 function box(parent, x, y, z, width, height, depth, color, map = null) {
@@ -163,6 +195,10 @@ for (let z = 36; z >= -126; z -= 6) {
   for (const side of [-1, 1]) {
     box(street, side * 5.25, .007, z, .1, .01, 6, 0xd5d1c3);
     box(street, side * 7.25, .045, z, 2.5, .23, 6, 0xffffff, concrete);
+    box(street, side * 6.04, .065, z, .17, .20, 5.98, 0xa4a49d);
+    for (const offset of [-2, 0, 2]) {
+      box(street, side * 7.25, .161, z + offset, 2.36, .004, .021, 0x7e7f76);
+    }
   }
 }
 for (let x = -81; x <= 123; x += 6) {
@@ -181,7 +217,19 @@ function building(x, z, width, depth, facing) {
   const floors = 2 + Math.floor(random() * 3);
   const height = floors * 2.65;
   const facade = [0xa39b8e, 0x8d989c, 0xa49387, 0xa6a6a0][Math.floor(random() * 4)];
-  box(street, x, height / 2, z, width, height, depth, facade);
+  box(street, x, height / 2, z, width, height, depth, facade, plaster);
+  const side = x > 0 ? -1 : 1;
+  const wallX = x + side * (width / 2 + .055);
+  for (let level = 0; level < floors; level++) {
+    const y = level * 2.65 + 1.48;
+    box(street, x, y - .91, z, width + .07, .115, depth + .09, 0xaaa59b);
+    for (let offset = -depth / 2 + 1.45; offset < depth / 2 - .75; offset += 2.35) {
+      box(street, wallX, y, z + offset, .14, 1.52, 1.44, 0x555853);
+      box(street, wallX + side * .085, y, z + offset, .04, 1.34, 1.25, 0x49616c);
+      box(street, wallX + side * .115, y, z + offset, .024, 1.35, .055, 0x9b9a90);
+      box(street, wallX + side * .11, y - .77, z + offset, .23, .095, 1.51, 0x9b988f);
+    }
+  }
   box(street, x, height, z, width + .25, .24, depth + .25, 0x646464);
   const faceZ = z + facing * (depth / 2 + .03);
   for (let level = 0; level < floors; level++) {
@@ -193,20 +241,61 @@ function building(x, z, width, depth, facing) {
     }
   }
 }
-const leafMesh = new THREE.IcosahedronGeometry(1, 2);
-const canopy = new THREE.InstancedMesh(leafMesh, new THREE.MeshStandardMaterial({roughness: .94}), 72);
+const leafMesh = new THREE.IcosahedronGeometry(1, 1);
+const trunkGeometry = new THREE.CylinderGeometry(.075, .16, 1, 8);
+const bark = new THREE.MeshStandardMaterial({color: 0x524b3e, roughness: 1});
+function branch(from, to, width) {
+  const direction = to.clone().sub(from);
+  const mesh = new THREE.Mesh(trunkGeometry, bark);
+  mesh.position.copy(from).lerp(to, .5);
+  mesh.scale.set(width, direction.length(), width);
+  mesh.quaternion.setFromUnitVectors(up, direction.normalize());
+  street.add(mesh);
+}
+const shadeCanvas = document.createElement('canvas');
+shadeCanvas.width = shadeCanvas.height = 64;
+const shadeContext = shadeCanvas.getContext('2d');
+const shadeGradient = shadeContext.createRadialGradient(32,32,1,32,32,32);
+shadeGradient.addColorStop(0,'rgba(28,31,22,.43)');
+shadeGradient.addColorStop(.48,'rgba(28,31,22,.24)');
+shadeGradient.addColorStop(1,'rgba(28,31,22,0)');
+shadeContext.fillStyle = shadeGradient;
+shadeContext.fillRect(0,0,64,64);
+const shadeMaterial = new THREE.MeshBasicMaterial({
+  map: new THREE.CanvasTexture(shadeCanvas), transparent: true, depthWrite: false, polygonOffset: true,
+  polygonOffsetFactor: -2
+});
+const shadeGeometry = new THREE.PlaneGeometry(1,1);
+function groundShade(parent, x, y, z, width, length) {
+  const shadow = new THREE.Mesh(shadeGeometry, shadeMaterial);
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.set(x,y,z);
+  shadow.scale.set(width,length,1);
+  parent.add(shadow);
+}
+const canopy = new THREE.InstancedMesh(leafMesh, new THREE.MeshStandardMaterial({roughness: .98, map: foliageTexture, flatShading: true}), 12 * 96);
 const foliage = new THREE.Object3D();
 let leafIndex = 0;
 function tree(x, z) {
-  box(street, x, 1.35, z, .23, 2.7, .23, 0x514537);
-  for (let l = 0; l < 6; l++) {
-    const angle = l * 2.4;
-    foliage.position.set(x + Math.cos(angle) * .8, 3 + random() * 1.6, z + Math.sin(angle) * .8);
-    foliage.scale.set(1.05 + random() * .55, .9 + random() * .6, 1.05);
-    foliage.rotation.y = angle;
-    foliage.updateMatrix();
-    canopy.setMatrixAt(leafIndex, foliage.matrix);
-    canopy.setColorAt(leafIndex++, new THREE.Color().setHSL(.21 + random() * .055, .24 + random() * .20, .22 + random() * .14));
+  branch(new THREE.Vector3(x,.16,z), new THREE.Vector3(x+.13,3.7,z-.10), 1);
+  groundShade(street, x+.75,.162,z-1.15,4.2,5.8);
+  groundShade(street, x-1.1,.009,z-1.5,5.5,5.2);
+  for (let fork = 0; fork < 6; fork++) {
+    const angle = fork * 2.4 + random() * .5;
+    const spread = .7 + random() * .55;
+    const tip = new THREE.Vector3(x + Math.cos(angle)*spread, 3.55 + random()*1.25, z + Math.sin(angle)*spread);
+    branch(new THREE.Vector3(x+.05,2.25+fork*.13,z),tip,.46);
+    for (let cluster = 0; cluster < 16; cluster++) {
+      const theta = cluster * 2.39996;
+      const radius = .90 * Math.sqrt(random());
+      foliage.position.set(tip.x + Math.cos(theta)*radius,tip.y+(random()-.35)*1.4,tip.z + Math.sin(theta)*radius);
+      const size = .18 + random()*.38;
+      foliage.scale.set(size*1.4,size*.85,size*1.18);
+      foliage.rotation.set(random(),theta,random());
+      foliage.updateMatrix();
+      canopy.setMatrixAt(leafIndex, foliage.matrix);
+      canopy.setColorAt(leafIndex++, new THREE.Color().setHSL(.20 + random()*.10,.20 + random()*.26,.22 + random()*.20));
+    }
   }
 }
 for (const z of [5, -11, -27, -39, -72, -87]) {
@@ -221,8 +310,35 @@ for (const z of [-5, -18, -32, -41, -69, -81]) tree(8, z);
 for (const x of [12, 24, 35, 47, 60, 77]) tree(x, -46);
 street.add(canopy);
 
+for (const z of [1,-17,-35,-67,-85]) {
+  box(street, -7.55, 2.8, z, .105, 5.3, .105, 0x555e5d);
+  box(street, -6.92, 5.47, z, 1.32, .09, .09, 0x555e5d);
+  box(street, -6.27, 5.44, z, .46, .12, .25, 0x4b5151);
+}
+for (const x of [16,36,56,76,96]) {
+  box(street, x, 2.8, -46.7, .105, 5.3, .105, 0x555e5d);
+  box(street, x, 5.47, -47.35, .09, .09, 1.3, 0x555e5d);
+  box(street, x, 5.44, -48, .25, .12, .46, 0x4b5151);
+}
+
+// Batch static facade and road pieces to keep the denser street smooth.
+const batches = new Map();
+for (const mesh of street.children.slice()) {
+  if (mesh.geometry !== cube) continue;
+  if (!batches.has(mesh.material)) batches.set(mesh.material, []);
+  mesh.updateMatrix();
+  batches.get(mesh.material).push(mesh.matrix.clone());
+  street.remove(mesh);
+}
+for (const [material, matrices] of batches) {
+  const batch = new THREE.InstancedMesh(cube, material, matrices.length);
+  matrices.forEach((matrix, index) => batch.setMatrixAt(index, matrix));
+  street.add(batch);
+}
+
 const passingCar = new THREE.Group();
 street.add(passingCar);
+groundShade(passingCar,0,.012,0,5.4,2.65);
 box(passingCar, 0, .57, 0, 3.98, .54, 1.66, 0x687981);
 box(passingCar, -.19, .96, 0, 1.94, .43, 1.44, 0x384851);
 box(passingCar, -.2, 1.19, 0, 1.64, .07, 1.37, 0x687981);
@@ -260,11 +376,12 @@ function updateRide(now) {
   const x = 4.2 + radius * (1 - Math.cos(angle)) + Math.max(0, t - turnEnd) * 4.6;
   const z = 12 - Math.min(t, turnStart) * 4.5 - radius * Math.sin(angle);
   rideCamera.position.set(x, 1.64 + Math.sin(t * 8) * .015, z);
+  sky.position.copy(rideCamera.position);
   heading.setFromAxisAngle(up, -angle);
   passingCar.position.set(x + (t - 23) * 5, 0, -53.9);
   passingCar.visible = t >= turnEnd;
   const stage = t < 8 ? '沿自行车道巡航' : t < turnStart ? '接近路口' : t < turnEnd ? '向右转弯' : t < 23 ? '左后方车辆接近' : t < 25 ? '车辆从左侧经过' : '继续直行';
-  const description = '城市骑行模拟 · ' + Math.floor(t) + ' / 30 秒 · ' + stage + (t === duration ? ' · 已结束' : '');
+  const description = '城市骑行 · 写实街景 · ' + Math.floor(t) + ' / 30 秒 · ' + stage + (t === duration ? ' · 已结束' : '');
   if (simNote.textContent !== description) simNote.textContent = description;
   if (t === duration && playing) {
     playing = false;
