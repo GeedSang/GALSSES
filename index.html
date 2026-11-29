@@ -90,7 +90,7 @@ new THREE.TextureLoader().load(cityPanorama, texture => {
 });
 
 let selectedPresentation="icon-only";
-document.querySelectorAll(".style-picker button").forEach(b=>b.addEventListener("click",()=>{selectedPresentation=b.dataset.presentation;document.querySelectorAll(".style-picker button").forEach(x=>x.classList.toggle("active",x===b))}));
+document.querySelectorAll(".style-picker button").forEach(b=>b.addEventListener("click",()=>{selectedPresentation=b.dataset.presentation;document.querySelectorAll(".style-picker button").forEach(x=>x.classList.toggle("active",x===b));for(const [type,obj] of placed){const source=document.querySelector(`.card[data-type="${type}"]`);if(!source)continue;const d=dataOf(source);obj.element.className=`placed ${selectedPresentation}`;obj.element.innerHTML=markup(d);obj.element.style.setProperty("--c",d.color)}const changed=new Set();for(let i=records.length-1;i>=0;i--){const type=records[i].info_type;if(!changed.has(type)){records[i].presentation_style=selectedPresentation;changed.add(type)}}status.textContent=`已放置的信息已切换为${b.textContent.trim()}`}));
 const dataOf=e=>({type:e.dataset.type,name:e.dataset.name,icon:e.dataset.icon,value:e.dataset.value,color:e.dataset.color,presentation:selectedPresentation});
 const markup=d=>`<span class="icon">${d.icon}</span><span><div class="name">${d.name}</div><div class="value">${d.value}</div></span>`;
 function begin(ev,d,obj=null){if(!sphere)return;ev.preventDefault();ev.stopPropagation();drag={d,obj};controls.enabled=false;if(obj)obj.element.style.opacity=.25;ghost.innerHTML=markup(d);ghost.style.setProperty('--c',d.color);ghost.className=`ghost on ${d.presentation}`;moveGhost(ev)}
