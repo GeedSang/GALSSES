@@ -33,7 +33,7 @@
   <header class="bar">
     <div class="title">城市探索 · 骑行视野实验</div>
     <label>被试编号 <input id="subject" placeholder="例如 P001" maxlength="40"></label>
-    <button id="export" class="primary">导出 CSV</button><button id="reset">重置</button>
+    <button id="ride" type="button" disabled>开始模拟骑行</button> <button id="still" type="button" hidden>返回全景</button> <button id="export" class="primary">导出 CSV</button><button id="reset">重置</button>
   </header>
   <aside class="help"><b>任务：骑进陌生街区</b><br>想象你第一次骑车去附近的咖啡店，前方路口需要转弯，也可能有车从后方接近。先切换上方三种呈现样式，再拖动信息到你希望看到的位置；每类信息最后保留一种样式和位置。拖动空白画面环顾，滚轮缩放。<br><a style="color:#aeeed9" href="https://polyhaven.com/a/german_town_street" target="_blank" rel="noopener">实景全景：Alexander Scholten / Poly Haven（CC0）</a></aside>
   <div id="status" class="status">正在加载全景图…</div>
@@ -84,6 +84,7 @@ new THREE.TextureLoader().load(cityPanorama, texture => {
   scene.add(sphere);
   loading.classList.add('hide');
   status.textContent = '城市道路全景已加载';
+  document.querySelector('#ride').disabled = false;
 }, undefined, () => {
   loading.classList.add('hide');
   fatal.classList.remove('hide');
@@ -95,7 +96,7 @@ const dataOf=e=>({type:e.dataset.type,name:e.dataset.name,icon:e.dataset.icon,va
 const markup=d=>`<span class="icon">${d.icon}</span><span><div class="name">${d.name}</div><div class="value">${d.value}</div></span>`;
 function begin(ev,d,obj=null){if(!sphere)return;ev.preventDefault();ev.stopPropagation();drag={d,obj};controls.enabled=false;if(obj)obj.element.style.opacity=.25;ghost.innerHTML=markup(d);ghost.style.setProperty('--c',d.color);ghost.className=`ghost on ${d.presentation}`;moveGhost(ev)}
 function moveGhost(ev){ghost.style.left=ev.clientX+'px';ghost.style.top=ev.clientY+'px'}
-function hit(x,y){const r=renderer.domElement.getBoundingClientRect();if(x<r.left||x>r.right||y<r.top||y>r.bottom)return null;ndc.set((x-r.left)/r.width*2-1,-(y-r.top)/r.height*2+1);raycaster.setFromCamera(ndc,camera);return raycaster.intersectObject(sphere,false)[0]||null}
+function hit(x,y){const r=renderer.domElement.getBoundingClientRect();if(x<r.left||x>r.right||y<r.top||y>r.bottom)return null;ndc.set((x-r.left)/r.width*2-1,-(y-r.top)/r.height*2+1);raycaster.setFromCamera(ndc,camera);return {point:raycaster.ray.direction.clone().multiplyScalar(100)}}
 function end(ev){if(!drag)return;const h=hit(ev.clientX,ev.clientY);if(h)place(drag.d,h.point,drag.obj);else if(drag.obj)drag.obj.element.style.opacity=1;ghost.classList.remove('on');controls.enabled=true;drag=null}
 function makeObject(d){const e=document.createElement('div');e.className=`placed ${d.presentation}`;e.style.setProperty('--c',d.color);e.innerHTML=markup(d);const o=new CSS2DObject(e);e.addEventListener('pointerdown',ev=>begin(ev,{...d,presentation:selectedPresentation},o));scene.add(o);return o}
 function place(d,p,obj){const dir=p.clone().normalize();obj=obj||placed.get(d.type);if(!obj){obj=makeObject(d);placed.set(d.type,obj)}obj.element.className=`placed ${d.presentation}`;obj.element.style.setProperty('--c',d.color);obj.element.innerHTML=markup(d);obj.position.copy(dir.multiplyScalar(72));obj.element.style.opacity=1;const n=obj.position.clone().normalize(),lon=THREE.MathUtils.radToDeg(Math.atan2(n.x,-n.z)),lat=THREE.MathUtils.radToDeg(Math.asin(THREE.MathUtils.clamp(n.y,-1,1)));records.push({subject_id:subject.value.trim(),info_type:d.type,presentation_style:d.presentation,longitude_deg:lon.toFixed(6),latitude_deg:lat.toFixed(6),timestamp:new Date().toISOString()});status.textContent=`${d.name}：经度 ${lon.toFixed(2)}°，纬度 ${lat.toFixed(2)}°`;}
@@ -105,7 +106,127 @@ renderer.domElement.addEventListener('wheel',ev=>{ev.preventDefault();if(drag)re
 document.querySelector('#reset').onclick=()=>{if(!confirm('清空所有卡片和记录？'))return;for(const o of placed.values()){scene.remove(o);o.element.remove()}placed.clear();records.length=0;status.textContent='已清空卡片和记录。'};
 document.querySelector('#export').onclick=()=>{const sid=subject.value.trim();if(!sid){status.textContent='请先填写被试编号。';subject.focus();return}if(!records.length){status.textContent='暂无数据，请先放置卡片。';return}const cols=['subject_id','info_type','presentation_style','longitude_deg','latitude_deg','timestamp'],esc=v=>`"${String(v??'').replaceAll('"','""')}"`,rows=records.map(r=>cols.map(k=>esc(k==='subject_id'&&!r[k]?sid:r[k])).join(',')),blob=new Blob(['\uFEFF'+[cols.join(','),...rows].join('\r\n')],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`cycling-hud-${sid}.csv`;a.click();URL.revokeObjectURL(a.href)};
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();proxy.aspect=camera.aspect;proxy.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);labels.setSize(innerWidth,innerHeight)});
-function animate(){requestAnimationFrame(animate);controls.update();camera.lookAt(controls.target.clone().sub(proxy.position).normalize());renderer.render(scene,camera);labels.render(scene,camera)}animate();
+
+const ride = document.querySelector('#ride');
+const still = document.querySelector('#still');
+const world = new THREE.Group();
+const sky = new THREE.Color(0x9cc6dc);
+const fog = new THREE.Fog(sky, 40, 112);
+scene.add(world);
+world.visible = false;
+
+const cube = new THREE.BoxGeometry();
+const materials = new Map();
+function box(parent, color, x, y, z, width, height, depth) {
+  if (!materials.has(color)) materials.set(color, new THREE.MeshBasicMaterial({color}));
+  const mesh = new THREE.Mesh(cube, materials.get(color));
+  mesh.position.set(x, y, z);
+  mesh.scale.set(width, height, depth);
+  parent.add(mesh);
+  return mesh;
+}
+const district = [];
+const blockLength = 18;
+for (let i = 0; i < 12; i++) {
+  const block = new THREE.Group();
+  district.push(block);
+  world.add(block);
+  box(block, 0x596267, 0, -1.67, 0, 11, .12, blockLength);
+  box(block, 0x427c71, 3.9, -1.6, 0, 2, .04, blockLength);
+  box(block, 0xe0e6df, 2.9, -1.57, 0, .08, .015, blockLength);
+  box(block, 0xf5eed9, 0, -1.58, 0, .12, .02, 6);
+  for (const side of [-1, 1]) {
+    box(block, 0xaeb4ad, side * 6.8, -1.56, 0, 2.6, .25, blockLength);
+    box(block, 0x81917a, side * 22, -1.8, 0, 29, .25, blockLength);
+    if (i !== 4) {
+      const height = 5 + (i * 3 + side + 12) % 8;
+      const facade = [0xa4806b, 0xd0c3ad, 0xb0b6b5][i % 3];
+      box(block, facade, side * 13, height / 2 - 1.6, 0, 6, height, 13);
+      for (const z of [-4, 0, 4]) {
+        box(block, 0x526675, side * 9.98, 1.7, z, .09, 1.5, 1.35);
+        box(block, 0x728c98, side * 9.98, 3.8, z, .09, 1.2, 1.35);
+      }
+      box(block, 0x705443, side * 8.1, -.2, 6, .25, 2.6, .25);
+      box(block, 0x567853, side * 8.1, 1.4, 6, 2.4, 2.2, 2.4);
+    } else {
+      box(block, 0x60696c, side * 13, -1.38, 0, 17, .14, 7);
+    }
+  }
+  if (i === 4) {
+    for (let lane = 0; lane < 9; lane++) {
+      box(block, 0xf5eed9, -4.4 + lane * 1.1, -1.53, 4, .55, .02, 2);
+    }
+  }
+}
+const overtaker = new THREE.Group();
+world.add(overtaker);
+box(overtaker, 0xb86643, 0, -1.07, 0, 1.65, .78, 3.5);
+box(overtaker, 0x384f60, 0, -.54, -.2, 1.42, .48, 1.75);
+for (const x of [-.78, .78]) {
+  for (const z of [-1.03, 1.03]) box(overtaker, 0x24292a, x, -1.43, z, .24, .35, .52);
+}
+const duration = 26;
+let simActive = false;
+let playing = false;
+let elapsed = 0;
+let previousFrame = 0;
+const simNote = document.createElement('div');
+simNote.style.cssText = 'display:none;position:absolute;right:14px;bottom:calc(30vh + 20px);z-index:11;background:#071015e6;padding:8px 12px;border-radius:7px;font-size:13px;pointer-events:none';
+document.querySelector('#app').append(simNote);
+
+function updateRide(now) {
+  if (!simActive) return;
+  if (playing && previousFrame && !drag && !document.hidden) {
+    elapsed = Math.min(duration, elapsed + Math.min((now - previousFrame) / 1000, .08));
+  }
+  previousFrame = now;
+  const distance = elapsed * 4.5;
+  const span = district.length * blockLength;
+  const advance = distance + blockLength;
+  district.forEach((block, i) => {
+    block.position.z = ((advance - i * blockLength) % span + span) % span - blockLength;
+  });
+  world.position.x = -3.9;
+  overtaker.visible = elapsed >= 18;
+  overtaker.position.set(1.55, 0, 13 - (elapsed - 18) * 4.4);
+  const stage = elapsed < 7 ? '沿自行车道巡航' : elapsed < 17 ? '接近并通过路口' : elapsed < 18 ? '通过路口' : elapsed < 21 ? '后方有车接近' : '车辆从左侧驶过';
+  const description = '三维模拟 · ' + Math.floor(elapsed) + ' / 26 秒 · ' + stage + (elapsed === duration ? ' · 已结束' : '');
+  if (simNote.textContent !== description) simNote.textContent = description;
+  if (elapsed === duration && playing) {
+    playing = false;
+    ride.textContent = '重播模拟';
+  }
+}
+
+ride.onclick = () => {
+  if (!simActive || elapsed === duration) {
+    elapsed = 0;
+    proxy.position.set(0, 0, 1);
+  }
+  simActive = true;
+  playing = !playing;
+  previousFrame = 0;
+  sphere.visible = false;
+  world.visible = true;
+  scene.background = sky;
+  scene.fog = fog;
+  simNote.style.display = 'block';
+  still.hidden = false;
+  ride.textContent = playing ? '暂停模拟' : '继续模拟';
+  updateRide(0);
+};
+still.onclick = () => {
+  simActive = playing = false;
+  previousFrame = 0;
+  sphere.visible = true;
+  world.visible = false;
+  scene.background = scene.fog = null;
+  simNote.style.display = 'none';
+  still.hidden = true;
+  ride.textContent = '开始模拟骑行';
+};
+
+function animate(now=0){requestAnimationFrame(animate);updateRide(now);controls.update();camera.lookAt(controls.target.clone().sub(proxy.position).normalize());renderer.render(scene,camera);labels.render(scene,camera)}animate();
 </script>
 </body>
 </html>
