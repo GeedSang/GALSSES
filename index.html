@@ -61,15 +61,25 @@
   <div id="loading" class="overlay"><div class="box">正在加载城市道路全景…</div></div>
   <div id="fatal" class="overlay hide"><div class="box"><h2 class="error">城市道路全景暂时不可用</h2><p>网络加载超时。你可以先点击“开始模拟骑行”进入城市道路场景；恢复网络后刷新页面即可重试全景。</p></div></div>
 <script>
-  // Module/CDN 失败时也必须能退出加载态，避免页面永远卡在遮罩。
+  // 即使 Three.js CDN 被拦截，也提供可见的城市道路画面，不让错误遮罩阻断实验。
   window.setTimeout(function(){
-    var loading=document.getElementById('loading'), fatal=document.getElementById('fatal'), status=document.getElementById('status');
+    var loading=document.getElementById('loading');
+    var fatal=document.getElementById('fatal');
+    var status=document.getElementById('status');
+    var viewer=document.getElementById('viewer');
     if(loading && !loading.classList.contains('hide')){
       loading.classList.add('hide');
-      if(fatal) fatal.classList.remove('hide');
-      if(status) status.textContent='页面核心脚本加载失败，请检查网络后刷新';
+      if(fatal) fatal.classList.add('hide');
+      if(status) status.textContent='已进入城市道路实验场景（基础兼容模式）';
+      var road=document.createElement('div');
+      road.setAttribute('aria-label','城市道路场景');
+      road.style.cssText='position:absolute;inset:0;z-index:-1;background:linear-gradient(#76a1b8 0 45%,#b8c5bd 45% 55%,#343c3d 55% 100%);';
+      road.innerHTML='<div style="position:absolute;left:38%;right:38%;top:55%;bottom:0;background:#444c4c;transform:perspective(420px) rotateX(18deg);transform-origin:top center;box-shadow:0 -5px 0 #ded8c2,0 0 0 9999px rgba(36,50,54,.08)"></div><div style="position:absolute;left:49%;top:58%;width:2%;height:36%;background:repeating-linear-gradient(#ded8c2 0 22px,transparent 22px 42px);transform:perspective(420px) rotateX(18deg);transform-origin:top"></div><div style="position:absolute;left:4%;right:4%;top:46%;height:12%;background:linear-gradient(90deg,#788c78,#a6ad98 45%,#788c78);opacity:.8"></div>';
+      viewer.prepend(road);
+      var ride=document.getElementById('ride');
+      if(ride) ride.disabled=false;
     }
-  }, 10000);
+  }, 3500);
 </script>
 </main>
 <script type="module">
