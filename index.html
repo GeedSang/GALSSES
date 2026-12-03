@@ -100,29 +100,11 @@ function panoramaReady(texture) {
 function panoramaFailed() {
   if (panoramaResolved) return;
   panoramaResolved = true;
-  // CDN 全景失败时，直接生成一个可操作的道路占位球体，避免停在错误页。
-  const fallbackCanvas = document.createElement('canvas');
-  fallbackCanvas.width = 1024; fallbackCanvas.height = 512;
-  const ctx = fallbackCanvas.getContext('2d');
-  const skyGrad = ctx.createLinearGradient(0,0,0,512);
-  skyGrad.addColorStop(0,'#6f9bb5'); skyGrad.addColorStop(.58,'#c5d0c9'); skyGrad.addColorStop(.59,'#65716d'); skyGrad.addColorStop(1,'#303b3b');
-  ctx.fillStyle = skyGrad; ctx.fillRect(0,0,1024,512);
-  ctx.fillStyle = '#3e4645'; ctx.fillRect(0,330,1024,182);
-  ctx.fillStyle = '#d8d4bd';
-  for(let x=0;x<1024;x+=92){ctx.fillRect(x,414,52,7);}
-  ctx.fillStyle = '#7c8e78';
-  for(let x=0;x<1024;x+=70){ctx.fillRect(x,300,34,30);}
-  const fallbackTexture = new THREE.CanvasTexture(fallbackCanvas);
-  fallbackTexture.colorSpace = THREE.SRGBColorSpace;
-  fallbackTexture.wrapS = THREE.RepeatWrapping; fallbackTexture.repeat.x = -1;
-  sphere = new THREE.Mesh(new THREE.SphereGeometry(100,64,40), new THREE.MeshBasicMaterial({map:fallbackTexture,side:THREE.BackSide}));
-  scene.add(sphere);
+  // 全景图不可访问时不替换原有城市模拟；仅结束加载状态，保留原始程序化街景入口。
   loading.classList.add('hide');
   fatal.classList.add('hide');
-  status.textContent = '已切换内置城市道路场景，可开始实验';
-  const rideButton = document.querySelector('#ride');
-  rideButton.disabled = false;
-  rideButton.title = '当前使用内置城市道路场景';
+  status.textContent = '实景全景不可用，可开始原始城市道路模拟';
+  document.querySelector('#ride').disabled = false;
 }
 new THREE.TextureLoader().load(cityPanorama, panoramaReady, undefined, panoramaFailed);
 // 网络受限或 CDN 长时间无响应时，不让加载遮罩永久卡住。
