@@ -77,13 +77,15 @@ import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {CSS2DObject,CSS2DRenderer} from 'three/addons/renderers/CSS2DRenderer.js';
 
-const poolCount=document.querySelector("#pool-count");\nconst viewer=document.querySelector('#viewer'),subject=document.querySelector('#subject'),status=document.querySelector('#status'),ghost=document.querySelector('#ghost'),loading=document.querySelector('#loading'),fatal=document.querySelector('#fatal');
+const poolCount=document.querySelector("#pool-count");
+const viewer=document.querySelector('#viewer'),subject=document.querySelector('#subject'),status=document.querySelector('#status'),ghost=document.querySelector('#ghost'),loading=document.querySelector('#loading'),fatal=document.querySelector('#fatal');
 const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.1,220),proxy=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.1,220);
 camera.position.set(0,0,0);proxy.position.set(0,0,1);
 const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;viewer.append(renderer.domElement);
 const labels=new CSS2DRenderer();labels.setSize(innerWidth,innerHeight);labels.domElement.className='labels';viewer.append(labels.domElement);
 const controls=new OrbitControls(proxy,renderer.domElement);controls.target.set(0,0,0);controls.enablePan=false;controls.enableZoom=false;controls.enableDamping=true;controls.dampingFactor=.08;controls.rotateSpeed=-.3;
-const raycaster=new THREE.Raycaster(),ndc=new THREE.Vector2(),records=[],placed=new Map();\n// 每个信息类型只保留最后一次位置，避免反复调整污染实验结果。let sphere=null,drag=null;
+const raycaster=new THREE.Raycaster(),ndc=new THREE.Vector2(),records=[],placed=new Map();
+// 每个信息类型只保留最后一次位置，避免反复调整污染实验结果。let sphere=null,drag=null;
 const cityPanorama = 'https://cdn.polyhaven.com/asset_img/primary/german_town_street.png?width=1024&height=512';
 let panoramaResolved = false;
 function panoramaReady(texture) {
@@ -153,7 +155,8 @@ document.querySelectorAll('.card').forEach(e=>{e.setAttribute('aria-label',`${e.
 renderer.domElement.addEventListener('pointerdown',()=>viewer.classList.add('look'));window.addEventListener('pointerup',()=>viewer.classList.remove('look'));
 renderer.domElement.addEventListener('wheel',ev=>{ev.preventDefault();if(drag)return;camera.fov=THREE.MathUtils.clamp(camera.fov+ev.deltaY*.035,35,95);camera.updateProjectionMatrix()},{passive:false});
 document.querySelector('#reset').onclick=()=>{if(!confirm('清空所有卡片和记录？'))return;for(const o of placed.values()){scene.remove(o);o.element.remove()}placed.clear();records.length=0;status.textContent='已清空卡片和记录。'};
-document.querySelector('#export').onclick=()=>{const sid=subject.value.trim();if(!sid){status.textContent='请先填写被试编号。';subject.focus();return}if(!records.length){status.textContent='暂无数据，请先放置卡片。';return}const cols=['subject_id','info_type','longitude_deg','latitude_deg','timestamp'],esc=v=>`"${String(v??'').replaceAll('"','""')}"`,rows=records.map(r=>cols.map(k=>esc(k==='subject_id'&&!r[k]?sid:r[k])).join(',')),blob=new Blob(['\uFEFF'+[cols.join(','),...rows].join('\r\n')],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`cycling-hud-${sid}.csv`;a.click();URL.revokeObjectURL(a.href)};
+document.querySelector('#export').onclick=()=>{const sid=subject.value.trim();if(!sid){status.textContent='请先填写被试编号。';subject.focus();return}if(!records.length){status.textContent='暂无数据，请先放置卡片。';return}const cols=['subject_id','info_type','longitude_deg','latitude_deg','timestamp'],esc=v=>`"${String(v??'').replaceAll('"','""')}"`,rows=records.map(r=>cols.map(k=>esc(k==='subject_id'&&!r[k]?sid:r[k])).join(',')),blob=new Blob(['\uFEFF'+[cols.join(','),...rows].join('\r
+')],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`cycling-hud-${sid}.csv`;a.click();URL.revokeObjectURL(a.href)};
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();proxy.aspect=camera.aspect;proxy.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);labels.setSize(innerWidth,innerHeight)});
 
 const ride = document.querySelector('#ride');
