@@ -126,12 +126,12 @@ document.querySelectorAll('.card').forEach(attachCardTools);
 document.querySelectorAll(".style-picker button").forEach(b=>b.addEventListener("click",()=>{selectedPresentation=b.dataset.presentation;document.querySelectorAll(".style-picker button").forEach(x=>x.classList.toggle("active",x===b));for(const [type,obj] of placed){const source=document.querySelector(`.card[data-type="${type}"]`);if(!source)continue;source.dataset.presentation=selectedPresentation;const select=source.querySelector('select');if(select)select.value=selectedPresentation;const d=dataOf(source);obj.element.className=`placed ${selectedPresentation}`;obj.element.innerHTML=markup(d);obj.element.style.setProperty("--c",d.color)}const changed=new Set();for(let i=records.length-1;i>=0;i--){const type=records[i].info_type;if(!changed.has(type)){records[i].presentation_style=selectedPresentation;changed.add(type)}}status.textContent=`已放置的信息已切换为${b.textContent.trim()}`}));
 const dataOf=e=>({type:e.dataset.type,name:e.dataset.name,icon:e.dataset.icon,value:e.dataset.value,color:e.dataset.color,presentation:e.dataset.presentation||e.querySelector('select')?.value||selectedPresentation});
 const markup=d=>`<span class="icon">${d.icon}</span><span><div class="name">${d.name}</div><div class="value">${d.value}</div></span>`;
-function begin(ev,d,obj=null){if(simActive){status.textContent='模拟骑行播放中，请先暂停或返回全景后再调整信息位置。';return}if(!sphere)return;ev.preventDefault();ev.stopPropagation();drag={d,obj};controls.enabled=false;if(obj)obj.element.style.opacity=.25;document.body.querySelectorAll('.card').forEach(c=>c.setAttribute('aria-grabbed',c.dataset.type===d.type?'true':'false'));ghost.innerHTML=markup(d);ghost.style.setProperty('--c',d.color);ghost.className=`ghost on ${d.presentation}`;moveGhost(ev)}
+function begin(ev,d,obj=null){if(!sphere&&!simActive)return;ev.preventDefault();ev.stopPropagation();drag={d,obj};controls.enabled=false;if(obj)obj.element.style.opacity=.25;document.body.querySelectorAll('.card').forEach(c=>c.setAttribute('aria-grabbed',c.dataset.type===d.type?'true':'false'));ghost.innerHTML=markup(d);ghost.style.setProperty('--c',d.color);ghost.className=`ghost on ${d.presentation}`;moveGhost(ev)}
 function moveGhost(ev){ghost.style.left=ev.clientX+'px';ghost.style.top=ev.clientY+'px'}
-function hit(x,y){const r=renderer.domElement.getBoundingClientRect();if(x<r.left||x>r.right||y<r.top||y>r.bottom)return null;ndc.set((x-r.left)/r.width*2-1,-(y-r.top)/r.height*2+1);raycaster.setFromCamera(ndc,camera);if(!sphere)return null;const hits=raycaster.intersectObject(sphere,false);return hits[0]||null}
+function hit(x,y){const r=renderer.domElement.getBoundingClientRect();if(x<r.left||x>r.right||y<r.top||y>r.bottom)return null;ndc.set((x-r.left)/r.width*2-1,-(y-r.top)/r.height*2+1);const activeCamera=simActive?rideCamera:camera;raycaster.setFromCamera(ndc,activeCamera);if(simActive)return {point:raycaster.ray.origin.clone().addScaledVector(raycaster.ray.direction,72)};if(!sphere)return null;const hits=raycaster.intersectObject(sphere,false);return hits[0]||null}
 function end(ev){if(!drag)return;const h=hit(ev.clientX,ev.clientY);if(h)place(drag.d,h.point,drag.obj);else if(drag.obj)drag.obj.element.style.opacity=1;ghost.classList.remove('on');controls.enabled=true;drag=null}
 function makeObject(d){const e=document.createElement('div');e.className=`placed ${d.presentation}`;e.style.setProperty('--c',d.color);e.innerHTML=markup(d);const o=new CSS2DObject(e);e.addEventListener('pointerdown',ev=>begin(ev,{...d,presentation:selectedPresentation},o));scene.add(o);return o}
-function place(d,p,obj){const dir=p.clone().normalize();obj=obj||placed.get(d.type);if(!obj){obj=makeObject(d);placed.set(d.type,obj)}obj.element.className=`placed ${d.presentation}`;obj.element.style.setProperty('--c',d.color);obj.element.innerHTML=markup(d);obj.position.copy(dir.multiplyScalar(72));obj.element.style.opacity=1;const n=obj.position.clone().normalize(),lon=THREE.MathUtils.radToDeg(Math.atan2(n.x,-n.z)),lat=THREE.MathUtils.radToDeg(Math.asin(THREE.MathUtils.clamp(n.y,-1,1)));const next={subject_id:subject.value.trim(),info_type:d.type,presentation_style:d.presentation,longitude_deg:lon.toFixed(6),latitude_deg:lat.toFixed(6),timestamp:new Date().toISOString()};
+function place(d,p,obj){const relativePoint=simActive?p.clone().sub(rideCamera.position):p.clone();const worldDirection=relativePoint.normalize();const localDirection=worldDirection.clone().applyQuaternion((simActive?rideCamera:camera).quaternion.clone().invert());obj=obj||placed.get(d.type);if(!obj){obj=makeObject(d);placed.set(d.type,obj)}obj.element.className=`placed ${d.presentation}`;obj.element.style.setProperty('--c',d.color);obj.element.innerHTML=markup(d);obj.userData.hudDirection=localDirection;obj.position.copy(worldDirection.multiplyScalar(72));if(simActive)obj.position.add(rideCamera.position);obj.element.style.opacity=1;const n=simActive?localDirection:obj.position.clone().normalize(),lon=THREE.MathUtils.radToDeg(Math.atan2(n.x,-n.z)),lat=THREE.MathUtils.radToDeg(Math.asin(THREE.MathUtils.clamp(n.y,-1,1)));const next={subject_id:subject.value.trim(),info_type:d.type,presentation_style:d.presentation,longitude_deg:lon.toFixed(6),latitude_deg:lat.toFixed(6),timestamp:new Date().toISOString()};
   const old=records.findIndex(r=>r.info_type===d.type); if(old>=0) records[old]=next; else records.push(next);
   poolCount.textContent=`信息池 · 已放置 ${placed.size} / 12`;
   status.textContent=`${d.name}：已放置，位置 ${lon.toFixed(2)}° / ${lat.toFixed(2)}°`;}
@@ -443,6 +443,7 @@ ride.onclick = () => {
     proxy.position.set(0, 0, 1);
   }
   simActive = true;
+  for(const obj of placed.values())if(!obj.userData.hudDirection)obj.userData.hudDirection=obj.position.clone().normalize().applyQuaternion(camera.quaternion.clone().invert());
   loading.classList.add('hide');
   fatal.classList.add('hide');
   playing = !playing;
@@ -453,6 +454,7 @@ ride.onclick = () => {
   updateRide(0);
 };
 still.onclick = () => {
+  for(const obj of placed.values())if(obj.userData.hudDirection)obj.position.copy(obj.userData.hudDirection.clone().applyQuaternion(rideCamera.quaternion).multiplyScalar(72));
   simActive = playing = false;
   if (!sphere) fatal.classList.remove('hide');
   previousFrame = 0;
@@ -474,7 +476,7 @@ function animate(now = 0) {
   } else {
     renderer.render(scene, camera);
   }
-  labels.render(scene, camera);
+  if(simActive){for(const obj of placed.values())if(obj.userData.hudDirection)obj.position.copy(obj.userData.hudDirection.clone().applyQuaternion(rideCamera.quaternion).multiplyScalar(72).add(rideCamera.position));labels.render(scene,rideCamera)}else labels.render(scene,camera);
 }
 animate();
 </script>
