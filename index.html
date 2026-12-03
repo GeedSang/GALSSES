@@ -59,7 +59,7 @@
   </section>
   <div id="ghost" class="ghost"></div>
   <div id="loading" class="overlay"><div class="box">正在加载城市道路全景…</div></div>
-  <div id="fatal" class="overlay hide"><div class="box"><h2 class="error">城市道路全景加载失败</h2><p>请检查网络连接后刷新重试。</p></div></div>
+  <div id="fatal" class="overlay hide"><div class="box"><h2 class="error">城市道路全景暂时不可用</h2><p>网络加载超时。你可以先点击“开始模拟骑行”进入城市道路场景；恢复网络后刷新页面即可重试全景。</p></div></div>
 </main>
 <script type="module">
 import * as THREE from 'three';
@@ -74,7 +74,10 @@ const labels=new CSS2DRenderer();labels.setSize(innerWidth,innerHeight);labels.d
 const controls=new OrbitControls(proxy,renderer.domElement);controls.target.set(0,0,0);controls.enablePan=false;controls.enableZoom=false;controls.enableDamping=true;controls.dampingFactor=.08;controls.rotateSpeed=-.3;
 const raycaster=new THREE.Raycaster(),ndc=new THREE.Vector2(),records=[],placed=new Map();\n// 每个信息类型只保留最后一次位置，避免反复调整污染实验结果。let sphere=null,drag=null;
 const cityPanorama = 'https://cdn.polyhaven.com/asset_img/primary/german_town_street.png?width=2048&height=1024';
-new THREE.TextureLoader().load(cityPanorama, texture => {
+let panoramaResolved = false;
+function panoramaReady(texture) {
+  if (panoramaResolved) return;
+  panoramaResolved = true;
   texture.colorSpace = THREE.SRGBColorSpace;
   // Align zero longitude and the initial view with the road ahead.
   texture.wrapS = THREE.RepeatWrapping;
@@ -86,12 +89,22 @@ new THREE.TextureLoader().load(cityPanorama, texture => {
   );
   scene.add(sphere);
   loading.classList.add('hide');
+  fatal.classList.add('hide');
   status.textContent = '城市道路全景已加载';
   document.querySelector('#ride').disabled = false;
-}, undefined, () => {
+}
+function panoramaFailed() {
+  if (panoramaResolved) return;
+  panoramaResolved = true;
   loading.classList.add('hide');
-  if (!simActive) fatal.classList.remove('hide');
-});
+  fatal.classList.remove('hide');
+  status.textContent = '全景图暂时不可用，可先使用城市道路模拟';
+  document.querySelector('#ride').disabled = false;
+  document.querySelector('#ride').title = '全景加载失败时，进入程序化城市道路模拟';
+}
+new THREE.TextureLoader().load(cityPanorama, panoramaReady, undefined, panoramaFailed);
+// 网络受限或 CDN 长时间无响应时，不让加载遮罩永久卡住。
+setTimeout(panoramaFailed, 8000);
 
 let selectedPresentation="icon-only";
 document.querySelectorAll(".style-picker button").forEach(b=>b.addEventListener("click",()=>{selectedPresentation=b.dataset.presentation;document.querySelectorAll(".style-picker button").forEach(x=>x.classList.toggle("active",x===b));for(const [type,obj] of placed){const source=document.querySelector(`.card[data-type="${type}"]`);if(!source)continue;const d=dataOf(source);obj.element.className=`placed ${selectedPresentation}`;obj.element.innerHTML=markup(d);obj.element.style.setProperty("--c",d.color)}const changed=new Set();for(let i=records.length-1;i>=0;i--){const type=records[i].info_type;if(!changed.has(type)){records[i].presentation_style=selectedPresentation;changed.add(type)}}status.textContent=`已放置的信息已切换为${b.textContent.trim()}`}));
