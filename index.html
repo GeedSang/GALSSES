@@ -75,7 +75,8 @@ const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(
 const labels=new CSS2DRenderer();labels.setSize(innerWidth,innerHeight);labels.domElement.className='labels';viewer.append(labels.domElement);
 const controls=new OrbitControls(proxy,renderer.domElement);controls.target.set(0,0,0);controls.enablePan=false;controls.enableZoom=false;controls.enableDamping=true;controls.dampingFactor=.08;controls.rotateSpeed=-.3;
 const raycaster=new THREE.Raycaster(),ndc=new THREE.Vector2(),records=[],placed=new Map();
-// 每个信息类型只保留最后一次位置，避免反复调整污染实验结果。let sphere=null,drag=null;
+// 每个信息类型只保留最后一次位置，避免反复调整污染实验结果。
+let sphere=null,drag=null;
 const cityPanorama = 'https://cdn.polyhaven.com/asset_img/primary/german_town_street.png?width=1024&height=512';
 let panoramaResolved = false;
 function panoramaReady(texture) {
