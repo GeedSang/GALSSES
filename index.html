@@ -23,7 +23,7 @@
     .flow .arrow{border:0;background:transparent;padding:0;color:#68e5bf}
     .card[aria-grabbed="true"]{outline:2px solid #68e5bf;outline-offset:2px}
     .card,.placed,.ghost{display:flex;align-items:center;gap:9px;min-width:142px;padding:10px 12px;border:1px solid var(--c);border-radius:7px;background:color-mix(in srgb,var(--c) 17%,#12212a);user-select:none;cursor:grab}
-    .card:hover{transform:translateY(-2px)}.icon{display:grid;place-items:center;width:29px;height:29px;border-radius:50%;background:#0003;font-size:17px}.name{font-weight:700;font-size:13px}.value{font-size:11px;color:#c3ced4;margin-top:2px}
+    .card:hover{transform:translateY(-2px)}.card-tools{display:flex;align-items:center;gap:4px;margin-left:auto}.card-tools select{max-width:76px;padding:4px 3px;color:#d7e0e6;background:#17262e;border:1px solid #ffffff2d;border-radius:5px;font-size:10px}.card-tools .remove-card{width:22px;height:22px;padding:0;color:#aebcc5;background:transparent;border:0;font-size:16px;line-height:1}.card-tools .remove-card:hover{color:#ff9c9c;background:#ffffff12}.icon{display:grid;place-items:center;width:29px;height:29px;border-radius:50%;background:#0003;font-size:17px}.name{font-weight:700;font-size:13px}.value{font-size:11px;color:#c3ced4;margin-top:2px}
     .placed{pointer-events:auto;min-width:unset;padding:6px 9px;box-shadow:0 3px 12px #0007;cursor:grab}.placed.icon-only{min-width:0;padding:2px;background:transparent;border:0;box-shadow:none}.placed.icon-only .icon{width:34px;height:34px;background:color-mix(in srgb,var(--c) 24%,#10202a);border:1px solid color-mix(in srgb,var(--c) 75%,transparent);box-shadow:0 0 12px color-mix(in srgb,var(--c) 30%,transparent)}.placed.icon-only .name,.placed.icon-only .value{display:none}.placed.edge-light{width:12px;min-width:12px;height:58px;padding:0;border:0;border-radius:9px;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--c) 48%,transparent),var(--c),color-mix(in srgb,var(--c) 48%,transparent),transparent);box-shadow:0 0 16px var(--c)}.placed.edge-light .icon,.placed.edge-light .name,.placed.edge-light .value{display:none}.ghost.icon-only .name,.ghost.icon-only .value{display:none}.ghost.edge-light{width:12px;min-width:12px;height:58px;padding:0}.ghost.edge-light .icon,.ghost.edge-light .name,.ghost.edge-light .value{display:none}.style-picker{position:absolute;z-index:12;top:82px;right:14px;display:flex;gap:5px;padding:5px;background:rgba(7,16,21,.86);border:1px solid #ffffff24;border-radius:7px;backdrop-filter:blur(12px)}.style-picker button{font-size:11px;padding:7px 9px;color:#d9e4e9}.style-picker button.active{background:#68e5bf;color:#06110d;border-color:#68e5bf;font-weight:700}.style-label{align-self:center;padding:0 5px;color:#aebcc5;font-size:11px;white-space:nowrap}
     .ghost{display:none;position:fixed;z-index:100;pointer-events:none;transform:translate(-50%,-50%);box-shadow:0 12px 35px #000a}.ghost.on{display:flex}
     .overlay{position:absolute;z-index:50;inset:0;display:grid;place-items:center;background:#071015}#fatal{pointer-events:none}.overlay.hide{display:none}.box{max-width:600px;padding:24px;border:1px solid #ffffff24;border-radius:8px;background:#121d24;text-align:center;line-height:1.6}.error{color:#ff9c9c}
@@ -43,7 +43,7 @@
   <div id="status" class="status">正在加载全景图…</div>
   <nav class="style-picker" aria-label="选择信息呈现方式"><span class="style-label">先选呈现</span><button type="button" data-presentation="icon-only" class="active">极简图标</button><button type="button" data-presentation="data-chip">数据小窗</button><button type="button" data-presentation="edge-light">边缘光带</button></nav>
   <section class="panel">
-    <div class="panel-intro"><b id="pool-count">信息池 · 已放置 0 / 12</b>　拖动你认为需要的信息，放到希望看到的位置；不需要的信息留在列表即可。</div><div class="flow" aria-label="实验步骤"><span>1 填写编号</span><span class="arrow">→</span><span>2 选呈现方式</span><span class="arrow">→</span><span>3 拖到视野</span><span class="arrow">→</span><span>4 导出数据</span></div>
+    <div class="panel-intro"><b id="pool-count">信息池 · 已放置 0 / 12</b>　拖动信息到视野中；每条信息可单独选择呈现方式，不需要的可以移除。<button id="add-custom" type="button" style="margin-left:8px;padding:5px 8px;font-size:11px">＋自定义信息</button></div><div class="flow" aria-label="实验步骤"><span>1 填写编号</span><span class="arrow">→</span><span>2 选呈现方式</span><span class="arrow">→</span><span>3 拖到视野</span><span class="arrow">→</span><span>4 导出数据</span></div>
     <div class="card" data-type="heart_rate" data-name="心率" data-icon="♥" data-value="148 bpm" data-color="#ff6073" style="--c:#ff6073"><span class="icon">♥</span><span><div class="name">心率</div><div class="value">148 bpm</div></span></div>
     <div class="card" data-type="power" data-name="功率" data-icon="⚡" data-value="236 W" data-color="#ffc552" style="--c:#ffc552"><span class="icon">⚡</span><span><div class="name">功率</div><div class="value">236 W</div></span></div>
     <div class="card" data-type="navigation" data-name="导航箭头" data-icon="➜" data-value="80 m 后右转" data-color="#61d8ff" style="--c:#61d8ff"><span class="icon">➜</span><span><div class="name">导航箭头</div><div class="value">80 m 后右转</div></span></div>
@@ -111,8 +111,23 @@ new THREE.TextureLoader().load(cityPanorama, panoramaReady, undefined, panoramaF
 setTimeout(panoramaFailed, 8000);
 
 let selectedPresentation="icon-only";
+const presentationOptions=[['icon-only','极简图标'],['data-chip','数据小窗'],['edge-light','边缘光带']];
+function attachCardTools(card){
+  if(card.querySelector('.card-tools')) return;
+  const tools=document.createElement('span'); tools.className='card-tools';
+  const select=document.createElement('select'); select.setAttribute('aria-label','单独选择呈现方式');
+  presentationOptions.forEach(([value,label])=>{const option=document.createElement('option');option.value=value;option.textContent=label;select.append(option)});
+  select.value=card.dataset.presentation||selectedPresentation;
+  select.addEventListener('pointerdown',ev=>ev.stopPropagation());
+  select.addEventListener('change',()=>{card.dataset.presentation=select.value;status.textContent=card.dataset.name+' 的呈现方式已设为'+select.options[select.selectedIndex].textContent});
+  const remove=document.createElement('button');remove.type='button';remove.className='remove-card';remove.title='移除此信息';remove.textContent='×';
+  remove.addEventListener('pointerdown',ev=>ev.stopPropagation());
+  remove.addEventListener('click',ev=>{ev.stopPropagation();const type=card.dataset.type;const obj=placed.get(type);if(obj){scene.remove(obj);obj.element.remove();placed.delete(type);records.splice(records.findIndex(r=>r.info_type===type),1)}card.remove();poolCount.textContent=`信息池 · 已放置 ${placed.size} / 12`;status.textContent='已移除 '+card.dataset.name});
+  tools.append(select,remove); card.append(tools);
+}
+document.querySelectorAll('.card').forEach(attachCardTools);
 document.querySelectorAll(".style-picker button").forEach(b=>b.addEventListener("click",()=>{selectedPresentation=b.dataset.presentation;document.querySelectorAll(".style-picker button").forEach(x=>x.classList.toggle("active",x===b));for(const [type,obj] of placed){const source=document.querySelector(`.card[data-type="${type}"]`);if(!source)continue;const d=dataOf(source);obj.element.className=`placed ${selectedPresentation}`;obj.element.innerHTML=markup(d);obj.element.style.setProperty("--c",d.color)}const changed=new Set();for(let i=records.length-1;i>=0;i--){const type=records[i].info_type;if(!changed.has(type)){records[i].presentation_style=selectedPresentation;changed.add(type)}}status.textContent=`已放置的信息已切换为${b.textContent.trim()}`}));
-const dataOf=e=>({type:e.dataset.type,name:e.dataset.name,icon:e.dataset.icon,value:e.dataset.value,color:e.dataset.color,presentation:selectedPresentation});
+const dataOf=e=>({type:e.dataset.type,name:e.dataset.name,icon:e.dataset.icon,value:e.dataset.value,color:e.dataset.color,presentation:e.dataset.presentation||e.querySelector('select')?.value||selectedPresentation});
 const markup=d=>`<span class="icon">${d.icon}</span><span><div class="name">${d.name}</div><div class="value">${d.value}</div></span>`;
 function begin(ev,d,obj=null){if(simActive){status.textContent='模拟骑行播放中，请先暂停或返回全景后再调整信息位置。';return}if(!sphere)return;ev.preventDefault();ev.stopPropagation();drag={d,obj};controls.enabled=false;if(obj)obj.element.style.opacity=.25;document.body.querySelectorAll('.card').forEach(c=>c.setAttribute('aria-grabbed',c.dataset.type===d.type?'true':'false'));ghost.innerHTML=markup(d);ghost.style.setProperty('--c',d.color);ghost.className=`ghost on ${d.presentation}`;moveGhost(ev)}
 function moveGhost(ev){ghost.style.left=ev.clientX+'px';ghost.style.top=ev.clientY+'px'}
@@ -124,7 +139,17 @@ function place(d,p,obj){const dir=p.clone().normalize();obj=obj||placed.get(d.ty
   poolCount.textContent=`信息池 · 已放置 ${placed.size} / 12`;
   status.textContent=`${d.name}：已放置，位置 ${lon.toFixed(2)}° / ${lat.toFixed(2)}°`;}
 
-document.querySelectorAll('.card').forEach(e=>{e.setAttribute('aria-label',`${e.dataset.name}，拖动到视野中放置`);e.addEventListener('pointerdown',ev=>begin(ev,dataOf(e),placed.get(e.dataset.type)||null));});window.addEventListener('pointermove',ev=>{if(drag)moveGhost(ev)});window.addEventListener('pointerup',end);
+
+document.querySelector('#add-custom').onclick=()=>{
+  const name=prompt('信息名称（例如：剩余距离）',''); if(!name?.trim()) return;
+  const value=prompt('显示示例（例如：3.2 km）','');
+  const icon=prompt('图标（一个字符即可）','•')||'•';
+  const color=prompt('颜色（例如 #68e5bf）','#68e5bf')||'#68e5bf';
+  const type='custom_'+Date.now(); const card=document.createElement('div'); card.className='card'; card.dataset.type=type; card.dataset.name=name.trim(); card.dataset.icon=icon; card.dataset.value=value||''; card.dataset.color=color; card.dataset.presentation=selectedPresentation; card.style.setProperty('--c',color); card.innerHTML=`<span class="icon">${icon}</span><span><div class="name">${name.trim()}</div><div class="value">${value||''}</div></span>`;
+  document.querySelector('.panel').append(card); attachCardTools(card); card.setAttribute('aria-label',`${name.trim()}，拖动到视野中放置`); card.addEventListener('pointerdown',ev=>begin(ev,dataOf(card),placed.get(type)||null));
+  status.textContent='已添加自定义信息：'+name.trim();
+};
+document.querySelectorAll('.card').forEach(e=>{attachCardTools(e);e.setAttribute('aria-label',`${e.dataset.name}，拖动到视野中放置`);e.addEventListener('pointerdown',ev=>begin(ev,dataOf(e),placed.get(e.dataset.type)||null));});window.addEventListener('pointermove',ev=>{if(drag)moveGhost(ev)});window.addEventListener('pointerup',end);
 renderer.domElement.addEventListener('pointerdown',()=>viewer.classList.add('look'));window.addEventListener('pointerup',()=>viewer.classList.remove('look'));
 renderer.domElement.addEventListener('wheel',ev=>{ev.preventDefault();if(drag)return;camera.fov=THREE.MathUtils.clamp(camera.fov+ev.deltaY*.035,35,95);camera.updateProjectionMatrix()},{passive:false});
 document.querySelector('#reset').onclick=()=>{if(!confirm('清空所有卡片和记录？'))return;for(const o of placed.values()){scene.remove(o);o.element.remove()}placed.clear();records.length=0;status.textContent='已清空卡片和记录。'};
