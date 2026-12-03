@@ -60,6 +60,17 @@
   <div id="ghost" class="ghost"></div>
   <div id="loading" class="overlay"><div class="box">正在加载城市道路全景…</div></div>
   <div id="fatal" class="overlay hide"><div class="box"><h2 class="error">城市道路全景暂时不可用</h2><p>网络加载超时。你可以先点击“开始模拟骑行”进入城市道路场景；恢复网络后刷新页面即可重试全景。</p></div></div>
+<script>
+  // Module/CDN 失败时也必须能退出加载态，避免页面永远卡在遮罩。
+  window.setTimeout(function(){
+    var loading=document.getElementById('loading'), fatal=document.getElementById('fatal'), status=document.getElementById('status');
+    if(loading && !loading.classList.contains('hide')){
+      loading.classList.add('hide');
+      if(fatal) fatal.classList.remove('hide');
+      if(status) status.textContent='脚本或全景资源加载失败，可刷新重试';
+    }
+  }, 10000);
+</script>
 </main>
 <script type="module">
 import * as THREE from 'three';
@@ -73,7 +84,7 @@ const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(
 const labels=new CSS2DRenderer();labels.setSize(innerWidth,innerHeight);labels.domElement.className='labels';viewer.append(labels.domElement);
 const controls=new OrbitControls(proxy,renderer.domElement);controls.target.set(0,0,0);controls.enablePan=false;controls.enableZoom=false;controls.enableDamping=true;controls.dampingFactor=.08;controls.rotateSpeed=-.3;
 const raycaster=new THREE.Raycaster(),ndc=new THREE.Vector2(),records=[],placed=new Map();\n// 每个信息类型只保留最后一次位置，避免反复调整污染实验结果。let sphere=null,drag=null;
-const cityPanorama = 'https://cdn.polyhaven.com/asset_img/primary/german_town_street.png?width=2048&height=1024';
+const cityPanorama = 'https://cdn.polyhaven.com/asset_img/primary/german_town_street.png?width=1024&height=512';
 let panoramaResolved = false;
 function panoramaReady(texture) {
   if (panoramaResolved) return;
