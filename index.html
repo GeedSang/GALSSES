@@ -67,7 +67,7 @@
     if(loading && !loading.classList.contains('hide')){
       loading.classList.add('hide');
       if(fatal) fatal.classList.remove('hide');
-      if(status) status.textContent='脚本或全景资源加载失败，可刷新重试';
+      if(status) status.textContent='页面核心脚本加载失败，请检查网络后刷新';
     }
   }, 10000);
 </script>
@@ -108,10 +108,15 @@ function panoramaFailed() {
   if (panoramaResolved) return;
   panoramaResolved = true;
   loading.classList.add('hide');
-  fatal.classList.remove('hide');
-  status.textContent = '全景图暂时不可用，可先使用城市道路模拟';
-  document.querySelector('#ride').disabled = false;
-  document.querySelector('#ride').title = '全景加载失败时，进入程序化城市道路模拟';
+  fatal.classList.add('hide');
+  status.textContent = '实景全景加载超时，已自动切换到城市道路模拟';
+  const rideButton = document.querySelector('#ride');
+  rideButton.disabled = false;
+  rideButton.title = '当前使用内置城市道路模拟';
+  // 外部图片失败不能阻断实验，直接进入可用的内置道路场景。
+  setTimeout(() => {
+    if (!simActive) rideButton.click();
+  }, 0);
 }
 new THREE.TextureLoader().load(cityPanorama, panoramaReady, undefined, panoramaFailed);
 // 网络受限或 CDN 长时间无响应时，不让加载遮罩永久卡住。
