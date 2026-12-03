@@ -119,10 +119,10 @@ function attachCardTools(card){
   presentationOptions.forEach(([value,label])=>{const option=document.createElement('option');option.value=value;option.textContent=label;select.append(option)});
   select.value=card.dataset.presentation||selectedPresentation;
   select.addEventListener('pointerdown',ev=>ev.stopPropagation());
-  select.addEventListener('change',()=>{card.dataset.presentation=select.value;status.textContent=card.dataset.name+' 的呈现方式已设为'+select.options[select.selectedIndex].textContent});
+  select.addEventListener('change',()=>{card.dataset.presentation=select.value;const object=placed.get(card.dataset.type);if(object){const data=dataOf(card);object.element.className='placed '+data.presentation;object.element.innerHTML=markup(data);object.element.style.setProperty('--c',data.color);const record=records.find(r=>r.info_type===data.type);if(record)record.presentation_style=data.presentation}status.textContent=card.dataset.name+' 的呈现方式已设为'+select.options[select.selectedIndex].textContent});
   const remove=document.createElement('button');remove.type='button';remove.className='remove-card';remove.title='移除此信息';remove.textContent='×';
   remove.addEventListener('pointerdown',ev=>ev.stopPropagation());
-  remove.addEventListener('click',ev=>{ev.stopPropagation();const type=card.dataset.type;const obj=placed.get(type);if(obj){scene.remove(obj);obj.element.remove();placed.delete(type);records.splice(records.findIndex(r=>r.info_type===type),1)}card.remove();poolCount.textContent=`信息池 · 已放置 ${placed.size} / 12`;status.textContent='已移除 '+card.dataset.name});
+  remove.addEventListener('click',ev=>{ev.stopPropagation();const type=card.dataset.type;const obj=placed.get(type);if(obj){scene.remove(obj);obj.element.remove();placed.delete(type);{const index=records.findIndex(r=>r.info_type===type);if(index>=0)records.splice(index,1)}}card.remove();poolCount.textContent=`信息池 · 已放置 ${placed.size} / 12`;status.textContent='已移除 '+card.dataset.name});
   tools.append(select,remove); card.append(tools);
 }
 document.querySelectorAll('.card').forEach(attachCardTools);
