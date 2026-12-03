@@ -141,13 +141,15 @@ function place(d,p,obj){const dir=p.clone().normalize();obj=obj||placed.get(d.ty
 
 
 document.querySelector('#add-custom').onclick=()=>{
-  const name=prompt('信息名称（例如：剩余距离）',''); if(!name?.trim()) return;
-  const value=prompt('显示示例（例如：3.2 km）','');
-  const icon=prompt('图标（一个字符即可）','•')||'•';
-  const color=prompt('颜色（例如 #68e5bf）','#68e5bf')||'#68e5bf';
-  const type='custom_'+Date.now(); const card=document.createElement('div'); card.className='card'; card.dataset.type=type; card.dataset.name=name.trim(); card.dataset.icon=icon; card.dataset.value=value||''; card.dataset.color=color; card.dataset.presentation=selectedPresentation; card.style.setProperty('--c',color); card.innerHTML=`<span class="icon">${icon}</span><span><div class="name">${name.trim()}</div><div class="value">${value||''}</div></span>`;
-  document.querySelector('.panel').append(card); attachCardTools(card); card.setAttribute('aria-label',`${name.trim()}，拖动到视野中放置`); card.addEventListener('pointerdown',ev=>begin(ev,dataOf(card),placed.get(type)||null));
-  status.textContent='已添加自定义信息：'+name.trim();
+  const name=prompt('你还希望看到什么骑行信息？只填写信息名称即可。','');
+  if(!name?.trim()) return;
+  const type='custom_'+Date.now(), icon='•', color='#68e5bf';
+  const card=document.createElement('div');
+  card.className='card'; card.dataset.type=type; card.dataset.name=name.trim(); card.dataset.icon=icon; card.dataset.value=''; card.dataset.color=color; card.dataset.presentation=selectedPresentation; card.style.setProperty('--c',color);
+  card.innerHTML=`<span class="icon">${icon}</span><span><div class="name">${name.trim()}</div><div class="value"></div></span>`;
+  document.querySelector('.panel').append(card); attachCardTools(card); card.setAttribute('aria-label',`${name.trim()}，拖动到视野中放置`);
+  card.addEventListener('pointerdown',ev=>begin(ev,dataOf(card),placed.get(type)||null));
+  status.textContent='已添加：'+name.trim();
 };
 document.querySelectorAll('.card').forEach(e=>{attachCardTools(e);e.setAttribute('aria-label',`${e.dataset.name}，拖动到视野中放置`);e.addEventListener('pointerdown',ev=>begin(ev,dataOf(e),placed.get(e.dataset.type)||null));});window.addEventListener('pointermove',ev=>{if(drag)moveGhost(ev)});window.addEventListener('pointerup',end);
 renderer.domElement.addEventListener('pointerdown',()=>viewer.classList.add('look'));window.addEventListener('pointerup',()=>viewer.classList.remove('look'));
