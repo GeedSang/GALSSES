@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>城市探索 · 骑行视野实验</title>
   <style>
+    .glasses-overlay{position:absolute;inset:0;z-index:5;display:none;pointer-events:none}.glasses-overlay.active{display:block}.glasses-overlay svg{width:100%;height:100%;overflow:visible}.glasses-overlay .lens{fill:#d9e5de;fill-opacity:.025;stroke:#111b1a;stroke-opacity:.78;stroke-width:12;stroke-linejoin:round}.glasses-overlay .drop-zone{fill:none;stroke:#75e8bd;stroke-opacity:.52;stroke-width:3;stroke-dasharray:10 12;stroke-linejoin:round}.glasses-overlay .bridge,.glasses-overlay .temple{fill:none;stroke:#111b1a;stroke-opacity:.78;stroke-width:14;stroke-linecap:round;stroke-linejoin:round}.glasses-hint{position:absolute;left:50%;bottom:calc(30vh + 18px);transform:translateX(-50%);padding:8px 13px;border:1px solid #75e8bd55;border-radius:999px;background:rgba(7,16,21,.86);color:#d7f4e8;font-size:12px;white-space:nowrap;box-shadow:0 5px 20px #0005}
+
     *{box-sizing:border-box}html,body,#app,#viewer{width:100%;height:100%;margin:0;overflow:hidden}
     body{font-family:Inter,"Microsoft YaHei",sans-serif;background:#071015;color:#fff}
     #viewer{position:absolute;inset:0;cursor:grab;touch-action:none}#viewer.look{cursor:grabbing}canvas{display:block}
@@ -28,18 +30,20 @@
     .ghost{display:none;position:fixed;z-index:100;pointer-events:none;transform:translate(-50%,-50%);box-shadow:0 12px 35px #000a}.ghost.on{display:flex}
     .overlay{position:absolute;z-index:50;inset:0;display:grid;place-items:center;background:#071015}#fatal{pointer-events:none}.overlay.hide{display:none}.box{max-width:600px;padding:24px;border:1px solid #ffffff24;border-radius:8px;background:#121d24;text-align:center;line-height:1.6}.error{color:#ff9c9c}
     @media(max-width:800px){.bar{flex-wrap:wrap}.title{width:100%}.help{top:128px;right:14px;max-width:none}.status{display:none}.panel-intro{display:none}.style-picker{top:210px;left:14px;right:14px;justify-content:center;flex-wrap:wrap}}
-  </style>
+  @media(max-width:800px){.glasses-hint{bottom:calc(30vh + 100px);font-size:11px;max-width:92vw;white-space:normal;text-align:center}}
+</style>
   <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
 <body>
 <main id="app">
   <div id="viewer"></div>
+  <div id="glasses-overlay" class="glasses-overlay" aria-hidden="true"><svg viewBox="0 0 1600 900" preserveAspectRatio="none" role="presentation"><path class="lens" d="M250 285 Q250 255 295 252 L690 252 Q730 255 734 295 L715 630 Q710 675 670 680 L310 680 Q265 676 260 632 Z"/><path class="lens" d="M866 295 Q870 255 910 252 L1305 252 Q1350 255 1350 285 L1340 632 Q1335 676 1290 680 L930 680 Q890 675 885 630 Z"/><path class="bridge" d="M734 305 Q800 270 866 305"/><path class="temple" d="M260 280 Q170 240 70 246 M1340 280 Q1430 240 1530 246"/><path class="drop-zone" d="M282 300 Q285 280 315 278 L675 278 Q705 280 708 310 L695 615 Q692 646 663 650 L317 650 Q288 646 285 615 Z"/><path class="drop-zone" d="M892 310 Q895 280 925 278 L1285 278 Q1315 280 1318 300 L1315 615 Q1312 646 1283 650 L937 650 Q908 646 905 615 Z"/></svg><div class="glasses-hint">佩戴视角：将信息模块拖入镜片虚线范围</div></div>
   <header class="bar">
     <div class="title">城市探索 · 骑行视野实验</div>
     <label>被试编号 <input id="subject" placeholder="例如 P001" maxlength="40"></label>
-    <button id="ride" type="button" disabled>开始模拟骑行</button> <button id="still" type="button" hidden>返回全景</button> <button id="export" class="primary">导出 CSV</button><button id="reset">重置</button>
+    <button id="ride" type="button" disabled>开始模拟骑行</button> <button id="still" type="button" hidden>返回全景</button> <button id="glasses-mode" type="button" hidden>佩戴视角</button> <button id="export" class="primary">导出 CSV</button><button id="reset">重置</button>
   </header>
-  <aside class="help"><b>任务：骑进陌生街区</b><br>想象你是业余骑手，正在城市里探索新街区。先选具体情境，页面只展示该情境可考虑的信息；再选择呈现方式并拖到视野中。拖动空白画面环顾，滚轮缩放。<br><a style="color:#aeeed9" href="https://polyhaven.com/a/german_town_street" target="_blank" rel="noopener">实景全景：Alexander Scholten / Poly Haven（CC0）</a></aside>
+  <aside class="help"><b>任务：骑进陌生街区</b><br>想象你是业余骑手，正在城市里探索新街区。先选具体情境，页面只展示该情境可考虑的信息；再选择呈现方式并拖到视野中。开启模拟后可切换佩戴视角，将模块拖入镜片轮廓。拖动空白画面环顾，滚轮缩放。<br><a style="color:#aeeed9" href="https://polyhaven.com/a/german_town_street" target="_blank" rel="noopener">实景全景：Alexander Scholten / Poly Haven（CC0）</a></aside>
   <div id="status" class="status">正在加载全景图…</div>
   <nav class="style-picker" aria-label="选择信息呈现方式"><span class="style-label">批量切换</span><button type="button" data-presentation="icon-only" class="active">极简图标</button><button type="button" data-presentation="data-chip">数据小窗</button><button type="button" data-presentation="edge-light">边缘光带</button></nav>
   <section class="panel">
@@ -63,6 +67,7 @@ import {CSS2DObject,CSS2DRenderer} from 'three/addons/renderers/CSS2DRenderer.js
 
 const poolCount=document.querySelector("#pool-count");
 const viewer=document.querySelector('#viewer'),subject=document.querySelector('#subject'),status=document.querySelector('#status'),ghost=document.querySelector('#ghost'),loading=document.querySelector('#loading'),fatal=document.querySelector('#fatal');
+const glassesButton=document.querySelector('#glasses-mode'),glassesOverlay=document.querySelector('#glasses-overlay');
 const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.1,220),proxy=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.1,220);
 camera.position.set(0,0,0);proxy.position.set(0,0,1);
 const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;viewer.append(renderer.domElement);
@@ -126,8 +131,10 @@ const dataOf=e=>({type:e.dataset.type,name:e.dataset.name,icon:e.dataset.icon,va
 const markup=d=>`<span class="icon">${d.icon}</span><span><div class="name">${d.name}</div><div class="value">${d.value}</div></span>`;
 function begin(ev,d,obj=null){if(!sphere&&!simActive)return;ev.preventDefault();ev.stopPropagation();drag={d,obj};controls.enabled=false;if(obj)obj.element.style.opacity=.25;document.body.querySelectorAll('.card').forEach(c=>c.setAttribute('aria-grabbed',c.dataset.type===d.type?'true':'false'));ghost.innerHTML=markup(d);ghost.style.setProperty('--c',d.color);ghost.className=`ghost on ${d.presentation}`;moveGhost(ev)}
 function moveGhost(ev){ghost.style.left=ev.clientX+'px';ghost.style.top=ev.clientY+'px'}
-function hit(x,y){const r=renderer.domElement.getBoundingClientRect();if(x<r.left||x>r.right||y<r.top||y>r.bottom)return null;ndc.set((x-r.left)/r.width*2-1,-(y-r.top)/r.height*2+1);const activeCamera=simActive?rideCamera:camera;raycaster.setFromCamera(ndc,activeCamera);if(simActive)return {point:raycaster.ray.origin.clone().addScaledVector(raycaster.ray.direction,72)};if(!sphere)return null;const hits=raycaster.intersectObject(sphere,false);return hits[0]||null}
-function end(ev){if(!drag)return;const h=hit(ev.clientX,ev.clientY);if(h)place(drag.d,h.point,drag.obj);else if(drag.obj)drag.obj.element.style.opacity=1;ghost.classList.remove('on');controls.enabled=true;drag=null}
+function pointInPolygon(x,y,points){let inside=false;for(let i=0,j=points.length-1;i<points.length;j=i++){const [xi,yi]=points[i],[xj,yj]=points[j];const cross=((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi+Number.EPSILON)+xi);if(cross)inside=!inside}return inside}
+function insideGlassesLens(x,y){const r=renderer.domElement.getBoundingClientRect();if(!r.width||!r.height)return false;const px=(x-r.left)/r.width,py=(y-r.top)/r.height;const left=[[.176,.333],[.197,.309],[.422,.309],[.443,.344],[.434,.683],[.414,.722],[.198,.722],[.178,.683]],right=[[.557,.344],[.578,.309],[.803,.309],[.824,.333],[.822,.683],[.802,.722],[.586,.722],[.566,.683]];return pointInPolygon(px,py,left)||pointInPolygon(px,py,right)}
+function hit(x,y){const r=renderer.domElement.getBoundingClientRect();if(x<r.left||x>r.right||y<r.top||y>r.bottom)return null;if(simActive&&glassesMode&&!insideGlassesLens(x,y))return null;ndc.set((x-r.left)/r.width*2-1,-(y-r.top)/r.height*2+1);const activeCamera=simActive?rideCamera:camera;raycaster.setFromCamera(ndc,activeCamera);if(simActive)return {point:raycaster.ray.origin.clone().addScaledVector(raycaster.ray.direction,72)};if(!sphere)return null;const hits=raycaster.intersectObject(sphere,false);return hits[0]||null}
+function end(ev){if(!drag)return;const h=hit(ev.clientX,ev.clientY);if(h)place(drag.d,h.point,drag.obj);else{if(drag.obj)drag.obj.element.style.opacity=1;if(simActive&&glassesMode)status.textContent='未放置：请将模块拖入眼镜镜片的虚线范围内。'}ghost.classList.remove('on');controls.enabled=true;drag=null}
 function makeObject(d){const e=document.createElement('div');e.className=`placed ${d.presentation}`;e.style.setProperty('--c',d.color);e.innerHTML=markup(d);const o=new CSS2DObject(e);e.addEventListener('pointerdown',ev=>begin(ev,{...d,presentation:selectedPresentation},o));scene.add(o);return o}
 function place(d,p,obj){const relativePoint=simActive?p.clone().sub(rideCamera.position):p.clone();const worldDirection=relativePoint.normalize();const localDirection=worldDirection.clone().applyQuaternion((simActive?rideCamera:camera).quaternion.clone().invert());obj=obj||placed.get(d.type);if(!obj){obj=makeObject(d);placed.set(d.type,obj)}obj.element.className=`placed ${d.presentation}`;obj.element.style.setProperty('--c',d.color);obj.element.innerHTML=markup(d);obj.userData.hudDirection=localDirection;obj.position.copy(worldDirection.multiplyScalar(72));if(simActive)obj.position.add(rideCamera.position);obj.element.style.opacity=1;const n=simActive?localDirection:obj.position.clone().normalize(),lon=THREE.MathUtils.radToDeg(Math.atan2(n.x,-n.z)),lat=THREE.MathUtils.radToDeg(Math.asin(THREE.MathUtils.clamp(n.y,-1,1)));const next={subject_id:subject.value.trim(),info_type:d.type,presentation_style:d.presentation,longitude_deg:lon.toFixed(6),latitude_deg:lat.toFixed(6),timestamp:new Date().toISOString()};
   const old=records.findIndex(r=>r.info_type===d.type); if(old>=0) records[old]=next; else records.push(next);
@@ -408,6 +415,9 @@ let previousFrame = 0;
 const simNote = document.createElement('div');
 simNote.style.cssText = 'display:none;position:absolute;right:14px;bottom:calc(30vh + 20px);z-index:11;background:#071015e6;padding:8px 12px;border-radius:7px;font-size:13px;pointer-events:none';
 document.querySelector('#app').append(simNote);
+let glassesMode=false;
+function setGlassesMode(enabled){glassesMode=Boolean(enabled&&simActive);glassesOverlay.classList.toggle('active',glassesMode);glassesOverlay.setAttribute('aria-hidden',String(!glassesMode));glassesButton.classList.toggle('primary',glassesMode);glassesButton.textContent=glassesMode?'关闭佩戴视角':'开启佩戴视角';status.textContent=glassesMode?'佩戴视角已开启：请将信息模块放进镜片虚线范围。':'已关闭镜片轮廓，可在整个视野中放置信息。'}
+glassesButton.addEventListener('click',()=>setGlassesMode(!glassesMode));
 
 function updateRide(now) {
   if (!simActive) return;
@@ -437,11 +447,14 @@ function updateRide(now) {
 }
 
 ride.onclick = () => {
-  if (!simActive || elapsed === duration) {
+  const startingFresh=!simActive||elapsed===duration;
+  if (startingFresh) {
     elapsed = 0;
     proxy.position.set(0, 0, 1);
   }
   simActive = true;
+  glassesButton.hidden=false;
+  if(startingFresh)setGlassesMode(true);
   for(const obj of placed.values())if(!obj.userData.hudDirection)obj.userData.hudDirection=obj.position.clone().normalize().applyQuaternion(camera.quaternion.clone().invert());
   loading.classList.add('hide');
   fatal.classList.add('hide');
@@ -453,6 +466,8 @@ ride.onclick = () => {
   updateRide(0);
 };
 still.onclick = () => {
+  setGlassesMode(false);
+  glassesButton.hidden=true;
   for(const obj of placed.values())if(obj.userData.hudDirection)obj.position.copy(obj.userData.hudDirection.clone().applyQuaternion(rideCamera.quaternion).multiplyScalar(72));
   simActive = playing = false;
   if (!sphere) fatal.classList.remove('hide');
